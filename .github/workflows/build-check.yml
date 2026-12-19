@@ -1,0 +1,52 @@
+name: build-check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Schema rules — id / columns / URL / provenance (repo-playbook)
+        run: python3 scripts/validate.py
+      - name: Rebuild index.html from data.json
+        run: python3 scripts/build.py
+      - name: Fail if index.html is out of sync with data.json
+        run: |
+          if ! git diff --quiet -- index.html; then
+            echo "::error::index.html 与 data.json 不一致，请本地跑 python3 scripts/build.py 后一并提交"
+            git diff --stat -- index.html
+            exit 1
+          fi
+          echo "index.html 与 data.json 一致 ✅"
+      - name: Sanity check (assets + i18n coverage)
+        run: |
+          python3 - <<'PY'
+          import json, hashlib, os, re
+          data = json.load(open('data.json'))
+          html = open('index.html', encoding='utf-8').read()
+          missing = []
+          for it in data:
+              h = hashlib.md5(it['zh'].encode()).hexdigest()[:8]
+              if not os.path.exists(f'map_assets/{h}.webp'):
+                  missing.append(h)
+          assert not missing, missing[:5]
+          langs = ('zh', 'en', 'ja', 'es')
+          need = {'desc_en': 'en', 'desc_ja': 'ja', 'desc_es': 'es'}
+          gaps = [(it['zh'], k) for it in data for k, l in need.items() if not it.get(k)]
+          assert not gaps, gaps[:5]
+          embedded = re.search(r'const DATA = (\[.*?\]);\nconst REGIONS', html, re.S)
+          assert embedded, 'index.html 未内联 DATA'
+          n = len(json.loads(embedded.group(1)))
+          assert n == len(data), f'内联数据 {n} 条 != data.json {len(data)} 条'
+          for l in langs:
+              assert (l + ': {') in html, '缺少语言包 ' + l
+          print(f'{len(data)} 道菜 / 4 种语言 / 图片齐备 ✅')
+          PY
