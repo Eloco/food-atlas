@@ -1,0 +1,27 @@
+name: linkcheck
+
+# 巡检不进 push 触发：网络抖动会天天红。每周一次 + 手动。
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Probe all external links
+        run: python3 scripts/check_links.py --jobs 8
+      - name: Upload links.csv
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: links
+          path: data/links.csv

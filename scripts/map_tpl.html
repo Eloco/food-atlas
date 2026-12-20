@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全球美食地图 · GLOBAL FOOD MAP</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Sans+JP:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#0b1018; --ocean:#0c1420; --land:#17222f; --coast:#2f4a60;
+  --mint:#79d6bd; --warm:#e5bd8b; --txt:#d3e3e8; --muted:#6b8794; --line:rgba(121,214,189,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:radial-gradient(120% 90% at 30% 10%, #101a26 0%, #0b1018 55%, #070b11 100%);
+  color:var(--txt);font-family:"Noto Sans SC","PingFang SC",system-ui,sans-serif;overflow:hidden;
+}
+.app{height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:13px 22px;
+  border-bottom:1px solid rgba(121,214,189,.1)}
+.brand h1{font-size:15px;font-weight:600;letter-spacing:.2em;color:var(--mint)}
+.brand p{font-size:9.5px;letter-spacing:.28em;color:#4e6b78;margin-top:4px}
+.pill{font:10.5px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#8fb3bd;
+  border:1px solid rgba(121,214,189,.16);padding:6px 10px;border-radius:999px;background:rgba(121,214,189,.04)}
+.pill b{color:var(--mint);font-weight:600}
+.langs{display:flex;gap:3px;margin-left:auto}
+.lang{font:10px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#5c7683;cursor:pointer;
+  background:transparent;border:1px solid rgba(121,214,189,.1);padding:5px 8px;border-radius:4px;transition:.16s}
+.lang:hover{color:var(--txt);border-color:rgba(121,214,189,.25)}
+.lang.on{color:#0b1018;background:rgba(121,214,189,.78);border-color:transparent;font-weight:600}
+.legend{display:flex;gap:5px;flex-wrap:wrap}
+.lg{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:10.5px;color:var(--muted);
+  background:transparent;border:1px solid rgba(121,214,189,.13);padding:5px 9px;border-radius:5px;transition:.18s}
+.lg i{width:4px;height:4px;border-radius:50%;background:var(--mint);box-shadow:0 0 5px rgba(121,214,189,.7)}
+.lg:hover{color:var(--txt);border-color:var(--line)}
+.lg.off{opacity:.3}
+main{flex:1;display:flex;min-height:0}
+.map-wrap{flex:1;position:relative;min-width:0}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas.drag{cursor:grabbing}
+.tip{position:absolute;pointer-events:none;z-index:20;transform:translate(-50%,-118%);
+  background:rgba(9,15,22,.95);border:1px solid rgba(121,214,189,.22);padding:3px;
+  opacity:0;transition:opacity .12s;box-shadow:0 8px 22px rgba(0,0,0,.55);border-radius:5px;
+  display:flex;flex-direction:column;gap:0}
+.tip img{width:78px;height:57px;object-fit:cover;display:block;border-radius:3px}
+.tip span{font-size:9.5px;color:#cfe0e6;padding:3px 2px 1px;text-align:center;white-space:nowrap;letter-spacing:.03em}
+.hint{position:absolute;left:22px;bottom:16px;font-size:10px;letter-spacing:.1em;color:#3f5460;pointer-events:none}
+aside{width:330px;flex:none;border-left:1px solid rgba(121,214,189,.1);display:flex;flex-direction:column;
+  background:rgba(9,14,21,.6)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;padding:11px 15px 9px;
+  border-bottom:1px solid rgba(121,214,189,.08)}
+.ph b{font:10.5px/1 ui-monospace,Menlo,monospace;letter-spacing:.2em;color:var(--mint)}
+.ph span{font-size:9.5px;color:#506b78}
+.list{flex:1;overflow-y:auto;padding:6px 7px 20px}
+.list::-webkit-scrollbar{width:4px}
+.list::-webkit-scrollbar-thumb{background:rgba(121,214,189,.2)}
+.row{width:100%;display:flex;align-items:center;gap:9px;text-align:left;background:transparent;
+  border:1px solid transparent;border-left:2px solid transparent;padding:6px 7px;cursor:pointer;color:inherit;transition:.15s}
+.row:hover{background:rgba(121,214,189,.05);border-left-color:var(--mint)}
+.row.sel{background:rgba(121,214,189,.09);border-left-color:var(--mint)}
+.row img{width:40px;height:40px;object-fit:cover;flex:none;border-radius:3px;opacity:.92}
+.ri{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nm{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{font-size:9.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr{font:9.5px/1 ui-monospace,Menlo,monospace;flex:none;padding:3px 5px;border-radius:3px}
+.tr.u{color:var(--warm);background:rgba(229,189,139,.1)}
+.tr.d{color:#8fb6c6;background:rgba(143,182,198,.08)}
+.tr.f{color:#5f7a86;background:rgba(255,255,255,.03)}
+footer{padding:7px 22px;border-top:1px solid rgba(121,214,189,.08);font-size:9.5px;color:#3c5058;
+  display:flex;gap:14px;flex-wrap:wrap}
+.modal{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+  background:rgba(5,8,12,.8);backdrop-filter:blur(4px);padding:24px}
+.modal.on{display:flex}
+.card{width:min(540px,100%);max-height:88vh;overflow-y:auto;background:#0d151e;
+  border:1px solid rgba(121,214,189,.22);border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);position:relative}
+.card img.big{width:100%;height:230px;object-fit:cover;display:block;border-radius:8px 8px 0 0}
+.cb{padding:16px 18px 20px}
+.cb h2{font-size:18px;font-weight:600;letter-spacing:.04em}
+.cb .en{font:9.5px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#4e6b78;margin-top:6px}
+.tags{display:flex;gap:6px;margin:11px 0 13px;flex-wrap:wrap}
+.tg{font-size:9.5px;letter-spacing:.06em;border:1px solid rgba(121,214,189,.2);color:var(--mint);
+  padding:4px 8px;border-radius:999px}
+.tg.m{color:#607d8a;border-color:rgba(255,255,255,.07)}
+.desc{font-size:12px;line-height:1.95;color:#b3ccd4}
+.srcrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:11px;font-size:9px;color:#4a636d;letter-spacing:.08em}
+.sl{font:9.5px/1 ui-monospace,Menlo,monospace;text-decoration:none;color:#7fb3a6;border:1px solid rgba(121,214,189,.16);
+  padding:4px 7px;border-radius:4px;transition:.16s}
+.sl:hover{color:#cfe0e6;border-color:rgba(121,214,189,.4)}
+.oo{font-size:9.5px;color:#5d7883;letter-spacing:.04em;margin-top:9px}
+.fbnote{font-size:9.5px;color:#4a636d;margin-top:7px;letter-spacing:.04em;display:none}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0 11px}
+.mt{border:1px solid rgba(121,214,189,.12);padding:8px 9px;border-radius:5px;background:rgba(121,214,189,.03)}
+.mt em{display:block;font:8.5px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#506b78;
+  font-style:normal;margin-bottom:6px}
+.mt b{font:14px/1 ui-monospace,Menlo,monospace;color:var(--mint)}
+.cred{font-size:9.5px;color:#4a636d;line-height:1.7}
+.cred a{color:#7fb3a6;text-decoration:none;border-bottom:1px dotted #3f5b55}
+.close{position:absolute;right:9px;top:9px;width:28px;height:28px;border-radius:50%;
+  border:1px solid rgba(121,214,189,.25);background:rgba(0,0,0,.45);color:var(--mint);cursor:pointer;font-size:13px}
+@media (max-width:900px){
+  body{overflow:auto}
+  main{flex-direction:column}
+  .map-wrap{height:56vh;flex:none}
+  aside{width:100%;border-left:none;border-top:1px solid rgba(121,214,189,.1);max-height:44vh}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1 id="tTitle">全球美食地图</h1>
+      <p id="tSub">GLOBAL FOOD ATLAS · 热度信号</p>
+    </div>
+    <div class="pill"><span id="tPlaces">地点</span> <b id="cnt">__N__</b></div>
+    <div class="pill" id="clk">--:--</div>
+    <div class="langs" id="langs">
+      <button class="lang on" data-l="zh">中文</button>
+      <button class="lang" data-l="en">EN</button>
+      <button class="lang" data-l="ja">日本語</button>
+      <button class="lang" data-l="es">ES</button>
+    </div>
+    <div class="legend">__LEGEND__</div>
+  </header>
+
+  <main>
+    <section class="map-wrap">
+      <canvas id="map"></canvas>
+      <div class="tip" id="tip"></div>
+      <div class="hint" id="tHint">滚轮缩放 · 拖拽平移 · 双击复位 &nbsp;|&nbsp; 圆点大小 = 近 30 天关注度 · 琥珀色 = 上升中</div>
+    </section>
+
+    <aside>
+      <div class="ph"><b>PLACES</b><span id="tSort">按关注度排序</span></div>
+      <div class="list" id="list">__ROWS__</div>
+    </aside>
+  </main>
+
+  <footer>
+    <span id="tF1">热度 = 维基百科条目近 30 天浏览量（英文站，环比为近 7 日 vs 前 7 日）</span>
+    <span id="tF2">图片来自维基共享资源，许可与作者随条目标注</span>
+    <span id="tF3">底图：Natural Earth 1:110m</span>
+  </footer>
+</div>
+
+<div class="modal" id="modal">
+  <div class="card">
+    <button class="close" id="close">✕</button>
+    <img class="big" id="dImg" src="__FIRSTIMG__" alt="">
+    <div class="cb">
+      <h2 id="dName"></h2>
+      <div class="en" id="dEn"></div>
+      <div class="tags" id="dTags"></div>
+      <div class="desc" id="dDesc"></div>
+      <div class="fbnote" id="dFb"></div>
+      <div class="oo" id="dOrigin"></div>
+      <div class="grid3">
+        <div class="mt"><em id="tL1">日均浏览</em><b id="mPv"></b></div>
+        <div class="mt"><em id="tL2">城市</em><b id="mCity"></b></div>
+        <div class="mt"><em id="tL3">7 日环比</em><b id="mTr"></b></div>
+      </div>
+      <div class="srcrow" id="dSrc"></div>
+      <div class="cred" id="dCred"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = __DATA__;
+const REGIONS = __REGIONS__;
+const LAND = "__LAND__";
+
+const I18N = {
+  zh: {
+    title: '全球美食地图', sub: 'GLOBAL FOOD ATLAS · 热度信号', places: '地点', sort: '按关注度排序',
+    hint: '滚轮缩放 · 拖拽平移 · 双击复位 ｜ 圆点大小 = 近 30 天关注度 · 琥珀色 = 上升中',
+    f1: '热度 = 维基百科条目近 30 天浏览量（英文站，环比为近 7 日 vs 前 7 日）',
+    f2: '图片来自维基共享资源，许可与作者随条目标注', f3: '底图：Natural Earth 1:110m',
+    pv: '日均浏览', city: '城市', tr: '7 日环比', rank: (i, n) => `热度 #${i} / ${n}`,
+    cred: (a, l) => `图片来源：维基共享资源 · 作者 ${a} · 许可 ${l}`,
+    orig: '查看原始页面 ↗', unsign: '未署名',
+    fbNote: '', srcs: '条目来源', owiki: '简介取自维基百科条目摘要（四语逐条比对一致）',
+    oedited: '简介含本项目整理/译写成分：该语言维基无对应条目时，由本项目据英文条目整理，详见 note',
+    regions: { '东亚': '东亚', '东南亚': '东南亚', '南亚': '南亚', '中东': '中东', '欧洲': '欧洲', '非洲': '非洲', '北美': '北美', '南美': '南美', '大洋洲': '大洋洲' }
+  },
+  en: {
+    title: 'Global Food Map', sub: 'GLOBAL FOOD ATLAS · ATTENTION SIGNAL', places: 'Places', sort: 'sorted by attention',
+    hint: 'scroll to zoom · drag to pan · double-click to reset ｜ dot size = 30-day attention · amber = rising',
+    f1: 'Attention = English Wikipedia pageviews over the last 30 days (trend: last 7 days vs previous 7)',
+    f2: 'Photos from Wikimedia Commons, licence and author noted per dish', f3: 'Basemap: Natural Earth 1:110m',
+    pv: 'DAILY VIEWS', city: 'CITY', tr: '7-DAY TREND', rank: (i, n) => `attention #${i} / ${n}`,
+    cred: (a, l) => `Photo: Wikimedia Commons · author ${a} · licence ${l}`,
+    orig: 'view original file ↗', unsign: 'uncredited',
+    fbNote: '', srcs: 'ARTICLE SOURCES', owiki: 'Descriptions are per-language Wikipedia article summaries, prefix-verified',
+    oedited: 'Descriptions partly written or translated by this project where that language lacks an article; see each note',
+    regions: { '东亚': 'East Asia', '东南亚': 'Southeast Asia', '南亚': 'South Asia', '中东': 'Middle East', '欧洲': 'Europe', '非洲': 'Africa', '北美': 'North America', '南美': 'South America', '大洋洲': 'Oceania' }
+  },
+  ja: {
+    title: '世界の美食マップ', sub: 'GLOBAL FOOD ATLAS · 注目度シグナル', places: '地点', sort: '注目度順',
+    hint: 'スクロールで拡大 · ドラッグで移動 · ダブルクリックでリセット ｜ 点の大きさ＝30日間の注目度 · 琥珀色＝上昇中',
+    f1: '注目度＝英語版ウィキペディアの過去30日間の閲覧数（前週比は直近7日とその前7日）',
+    f2: '写真はウィキメディア・コモンズ、ライセンスと作者は各項目に記載', f3: '地図：Natural Earth 1:110m',
+    pv: '1日平均閲覧', city: '都市', tr: '前週比', rank: (i, n) => `注目度 #${i} / ${n}`,
+    cred: (a, l) => `写真：ウィキメディア・コモンズ · 作者 ${a} · ライセンス ${l}`,
+    orig: '元のページを見る ↗', unsign: '作者不明',
+    fbNote: '※ 日本語版に該当項目がないため、英語版を基に本プロジェクトが訳出した解説です', srcs: '記事ソース',
+    owiki: '解説は各言語版ウィキペディアの記事要約（冒頭一致を検証済み）', oedited: '解説の一部は本プロジェクトが整理・翻訳（該当言語版に記事がない場合）',
+    regions: { '东亚': '東アジア', '东南亚': '東南アジア', '南亚': '南アジア', '中东': '中東', '欧洲': 'ヨーロッパ', '非洲': 'アフリカ', '北美': '北アメリカ', '南美': '南アメリカ', '大洋洲': 'オセアニア' }
+  },
+  es: {
+    title: 'Mapa Gastronómico Mundial', sub: 'GLOBAL FOOD ATLAS · SEÑAL DE ATENCIÓN', places: 'Lugares', sort: 'por atención',
+    hint: 'rueda para zoom · arrastra para mover · doble clic para reiniciar ｜ tamaño = atención de 30 días · ámbar = subiendo',
+    f1: 'Atención = visitas a la Wikipedia en inglés en los últimos 30 días (tendencia: últimos 7 días vs. 7 previos)',
+    f2: 'Fotos de Wikimedia Commons, con licencia y autoría indicadas en cada plato', f3: 'Mapa base: Natural Earth 1:110m',
+    pv: 'VISITAS/DÍA', city: 'CIUDAD', tr: 'TEND. 7 DÍAS', rank: (i, n) => `atención #${i} / ${n}`,
+    cred: (a, l) => `Foto: Wikimedia Commons · autoría ${a} · licencia ${l}`,
+    orig: 'ver archivo original ↗', unsign: 'sin autor',
+    fbNote: '※ sin artículo en español: descripción traduzida por este proyecto a partir del texto en inglés', srcs: 'FUENTES',
+    owiki: 'Descripciones tomadas de resúmenes de Wikipedia por idioma (prefijo verificado)', oedited: 'Parte de la descripción redactada o traduzida por este proyecto cuando falta el artículo',
+    regions: { '东亚': 'Asia Oriental', '东南亚': 'Sudeste Asiático', '南亚': 'Asia del Sur', '中东': 'Oriente Medio', '欧洲': 'Europa', '非洲': 'África', '北美': 'Norteamérica', '南美': 'Sudamérica', '大洋洲': 'Oceanía' }
+  }
+};
+
+let LANG = (function(){ try { return localStorage.getItem('fa_lang') || 'zh'; } catch(e){ return 'zh'; } })();
+if(!I18N[LANG]) LANG = 'zh';
+
+const cv = document.getElementById('map');
+const ctx = cv.getContext('2d');
+const tip = document.getElementById('tip');
+let W=0,H=0,DPR=1;
+let view = {s:1, tx:0, ty:0};
+let base = {s:1, ox:0, oy:0};   // 基础投影参数
+let hover=-1, sel=-1, drag=null;
+const dim = new Set();
+
+const LAT_TOP = 80, LAT_BOT = -56;
+
+const nm = d => {
+  const s = (d.names && (d.names[LANG] || d.names.zh)) || '';
+  return (LANG === 'en' || LANG === 'es') ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+};
+const ct = d => (d.cities && (d.cities[LANG] || d.cities.zh)) || '';
+const rg = d => {
+  const k = (d.regions && (d.regions[LANG] || d.regions.zh)) || d.region;
+  return (I18N[LANG].regions || {})[k] || k;
+};
+
+const rings = LAND.split('|').map(r => r.trim().split(/\s+/).map(p => p.split(',').map(Number)));
+
+function project0(lon, lat){
+  return [ (lon+180)/360*360, (LAT_TOP-lat)/(LAT_TOP-LAT_BOT)*100 ];  // 逻辑坐标
+}
+function toScreen(x, y){
+  return [ base.ox + x*base.s*view.s + view.tx, base.oy + y*base.s*view.s + view.ty ];
+}
+function layout(){
+  const rect = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio||1);
+  W = rect.width; H = rect.height;
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const pad = 26;
+  // 逻辑 360 x 100
+  const s = Math.min((W-pad*2)/360, (H-pad*2)/100);
+  base.s = s;
+  base.ox = (W - 360*s)/2;
+  base.oy = (H - 100*s)/2;
+}
+window.addEventListener('resize', ()=>{ layout(); });
+
+function drawOcean(){
+  const g = ctx.createRadialGradient(W*0.32, H*0.24, 40, W*0.5, H*0.5, Math.max(W,H)*0.85);
+  g.addColorStop(0, '#101c28');
+  g.addColorStop(0.55, '#0c1420');
+  g.addColorStop(1, '#080d14');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+}
+
+function drawGraticule(){
+  ctx.save();
+  ctx.strokeStyle = 'rgba(122,165,190,.055)';
+  ctx.lineWidth = 1;
+  for(let lon=-180; lon<=180; lon+=30){
+    const [x1,y1] = toScreen(...project0(lon, LAT_TOP));
+    const [x2,y2] = toScreen(...project0(lon, LAT_BOT));
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  }
+  for(let lat=-30; lat<=60; lat+=30){
+    const [x1,y1] = toScreen(...project0(-180, lat));
+    const [x2,y2] = toScreen(...project0(180, lat));
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  }
+  // 赤道
+  const [ex1,ey1] = toScreen(...project0(-180,0));
+  const [ex2,ey2] = toScreen(...project0(180,0));
+  ctx.strokeStyle='rgba(122,165,190,.09)';
+  ctx.beginPath();ctx.moveTo(ex1,ey1);ctx.lineTo(ex2,ey2);ctx.stroke();
+  ctx.restore();
+}
+
+function drawLand(){
+  ctx.save();
+  ctx.beginPath();
+  rings.forEach(r=>{
+    r.forEach((p,i)=>{
+      const [x,y] = toScreen(...project0(p[0], p[1]));
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.closePath();
+  });
+  const g = ctx.createLinearGradient(0, base.oy, 0, base.oy+100*base.s*view.s);
+  g.addColorStop(0,'#151f2b'); g.addColorStop(1,'#121a24');
+  ctx.fillStyle = g;
+  ctx.fill('evenodd');
+  ctx.strokeStyle = 'rgba(84,126,153,.5)';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function dotRadius(pv){ return 0.55 + 0.85*Math.log10(1+pv/600); }
+
+function drawDots(t){
+  ctx.save();
+  const pulse = (t/1000)%1;
+  DATA.forEach((d,i)=>{
+    if(dim.has(d.region)) return;
+    const [x,y] = toScreen(...project0(d.lon, d.lat));
+    if(x<-40||x>W+40||y<-40||y>H+40) return;
+    const r = dotRadius(d.pv);
+    const warm = d.trend>8;
+    const col = warm? [229,189,139] : [121,214,189];
+    const c = (a)=>'rgba('+col[0]+','+col[1]+','+col[2]+','+a+')';
+    // 光晕
+    const g = ctx.createRadialGradient(x,y,0,x,y,r*3.2);
+    g.addColorStop(0, c(0.15));
+    g.addColorStop(0.5, c(0.045));
+    g.addColorStop(1, c(0));
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r*3.2,0,Math.PI*2); ctx.fill();
+    // 扩散环（温和呼吸）
+    if(i<10){
+      const ph = (pulse + i*0.13)%1;
+      ctx.strokeStyle = c((1-ph)*0.09);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x,y, r+ph*8, 0, Math.PI*2); ctx.stroke();
+    }
+    // 实心点
+    ctx.fillStyle = c(0.80);
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    if(i===hover||i===sel){
+      ctx.strokeStyle = c(0.9); ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.arc(x,y,r+3.2,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle = '#eaf6f3';
+      ctx.font = '11px "Noto Sans SC",sans-serif';
+      ctx.textAlign='left'; ctx.textBaseline='middle';
+      ctx.fillText(nm(d), x+r+8, y);
+    }
+  });
+  // 前 8 名常显小标签（带避让）
+  ctx.font = '9px "Noto Sans SC",sans-serif';
+  ctx.textAlign='left'; ctx.textBaseline='middle';
+  const boxes = [];
+  DATA.slice(0,8).forEach((d,i)=>{
+    if(dim.has(d.region)) return;
+    if(DATA.indexOf(d)===hover||DATA.indexOf(d)===sel) return;
+    const [x,y] = toScreen(...project0(d.lon,d.lat));
+    const label = nm(d);
+    const w = ctx.measureText(label).width;
+    const rx = x+dotRadius(d.pv)+5;
+    const opts = [[rx, y-6], [rx, y+7], [x-w-8, y-6], [x-w-8, y+7]];
+    let placed = null;
+    for(const [lx,ly] of opts){
+      const b = [lx, ly-6, lx+w, ly+6];
+      if(!boxes.some(o => !(b[2]<o[0]||b[0]>o[2]||b[3]<o[1]||b[1]>o[3]))){ placed=[lx,ly,b]; break; }
+    }
+    if(!placed) return;
+    boxes.push(placed[2]);
+    ctx.fillStyle='rgba(168,196,207,.40)';
+    ctx.fillText(label, placed[0], placed[1]);
+  });
+  ctx.restore();
+}
+
+let raf;
+function loop(t){
+  ctx.clearRect(0,0,W,H);
+  drawOcean();
+  drawGraticule();
+  drawLand();
+  drawDots(t);
+  raf = requestAnimationFrame(loop);
+}
+
+function hit(mx,my){
+  let best=-1, bd=10;
+  DATA.forEach((d,i)=>{
+    if(dim.has(d.region)) return;
+    const [x,y]=toScreen(...project0(d.lon,d.lat));
+    const dist=Math.hypot(x-mx,y-my);
+    if(dist<bd){bd=dist;best=i;}
+  });
+  return best;
+}
+
+cv.addEventListener('mousemove', e=>{
+  const r = cv.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  if(drag){
+    view.tx = drag.tx + (e.clientX-drag.x);
+    view.ty = drag.ty + (e.clientY-drag.y);
+    return;
+  }
+  hover = hit(mx,my);
+  if(hover>=0){
+    const d=DATA[hover];
+    const [x,y]=toScreen(...project0(d.lon,d.lat));
+    tip.style.left=x+'px'; tip.style.top=y+'px';
+    tip.innerHTML = '<img src="'+d.img+'" alt="'+nm(d)+'"><span>'+nm(d)+'</span>';
+    tip.style.opacity=1; cv.style.cursor='pointer';
+  } else { tip.style.opacity=0; cv.style.cursor='grab'; }
+});
+cv.addEventListener('mousedown', e=>{
+  drag={x:e.clientX, y:e.clientY, tx:view.tx, ty:view.ty};
+  cv.classList.add('drag');
+});
+window.addEventListener('mouseup', ()=>{
+  if(drag){ drag=null; cv.classList.remove('drag'); }
+});
+cv.addEventListener('click', ()=>{ if(hover>=0) open(hover); });
+cv.addEventListener('dblclick', ()=>{ view={s:1,tx:0,ty:0}; });
+cv.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  const k = e.deltaY<0? 1.14 : 1/1.14;
+  const ns = Math.max(1, Math.min(6, view.s*k));
+  const ratio = ns/view.s;
+  view.tx = mx - (mx - view.tx)*ratio;
+  view.ty = my - (my - view.ty)*ratio;
+  view.s = ns;
+}, {passive:false});
+
+function open(i){
+  const d=DATA[i]; sel=i;
+  const t = I18N[LANG];
+  document.querySelectorAll('.row').forEach(r=>r.classList.toggle('sel', +r.dataset.i===i));
+  document.getElementById('dImg').src=d.img;
+  document.getElementById('dImg').alt=nm(d);
+  document.getElementById('dName').textContent=nm(d);
+  const alt = LANG==='zh' ? (d.names.en||'') : (d.names.zh||'');
+  document.getElementById('dEn').textContent=(alt||'').toUpperCase();
+  document.getElementById('dTags').innerHTML=
+    '<span class="tg">'+rg(d)+'</span><span class="tg">'+ct(d)+'</span>'+
+    '<span class="tg m">'+t.rank(i+1, DATA.length)+'</span>';
+  document.getElementById('dDesc').textContent=d.descs[LANG] || d.descs.zh;
+  const fbEl=document.getElementById('dFb');
+  fbEl.textContent = ((d.fb||[]).includes(LANG) && t.fbNote) ? t.fbNote : '';
+  fbEl.style.display = fbEl.textContent ? 'block' : 'none';
+  document.getElementById('mPv').textContent=d.pvw.toLocaleString();
+  document.getElementById('mCity').textContent=ct(d);
+  const tr=(d.trend>0?'+':'')+d.trend.toFixed(1)+'%';
+  const mt=document.getElementById('mTr'); mt.textContent=tr;
+  mt.style.color = d.trend>8?'#e5bd8b':(d.trend<-8?'#8fb6c6':'#79d6bd');
+  const LBL = {zh:'中文', en:'EN', ja:'日本語', es:'ES'};
+  const links = Object.entries(d.src||{}).filter(([,u])=>u)
+    .map(([l,u])=>'<a class="sl" href="'+u+'" target="_blank" rel="noopener">'+LBL[l]+' ↗</a>').join('');
+  document.getElementById('dSrc').innerHTML =
+    links ? '<span>'+t.srcs+'</span>'+links : '';
+  document.getElementById('dOrigin').textContent =
+    d.origin==='wiki' ? t.owiki : (d.origin==='edited' ? t.oedited : '');
+  document.getElementById('dCred').innerHTML=
+    t.cred(d.author || t.unsign, d.lic)+
+    '<br><a href="'+d.page+'" target="_blank" rel="noopener">'+t.orig+'</a>';
+  document.getElementById('modal').classList.add('on');
+}
+function closeM(){document.getElementById('modal').classList.remove('on');sel=-1;
+  document.querySelectorAll('.row').forEach(r=>r.classList.remove('sel'));}
+document.getElementById('close').onclick=closeM;
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM();});
+
+function renderRows(){
+  const t = I18N[LANG];
+  document.getElementById('list').innerHTML = DATA.map((d,i)=>{
+    const up = d.trend>8?'u':(d.trend<-8?'d':'f');
+    const arrow = up==='u'?'▲':(up==='d'?'▼':'—');
+    return '<button class="row" data-i="'+i+'" data-region="'+d.region+'"'+(dim.has(d.region)?' style="display:none"':'')+'>'+
+      '<img src="'+d.img+'" alt="'+nm(d)+'">'+
+      '<span class="ri"><span class="nm">'+nm(d)+'</span>'+
+      '<span class="sub">'+ct(d)+' · '+rg(d)+'</span></span>'+
+      '<span class="tr '+up+'">'+arrow+Math.abs(d.trend).toFixed(0)+'%</span></button>';
+  }).join('');
+}
+
+function applyLang(){
+  const t = I18N[LANG];
+  document.documentElement.lang = (LANG==='zh'?'zh-CN':LANG);
+  document.title = t.title + ' · GLOBAL FOOD MAP';
+  document.getElementById('tTitle').textContent = t.title;
+  document.getElementById('tSub').textContent = t.sub;
+  document.getElementById('tPlaces').textContent = t.places;
+  document.getElementById('tHint').textContent = t.hint;
+  document.getElementById('tSort').textContent = t.sort;
+  document.getElementById('tF1').textContent = t.f1;
+  document.getElementById('tF2').textContent = t.f2;
+  document.getElementById('tF3').textContent = t.f3;
+  document.getElementById('tL1').textContent = t.pv;
+  document.getElementById('tL2').textContent = t.city;
+  document.getElementById('tL3').textContent = t.tr;
+  document.querySelectorAll('#langs .lang').forEach(b=>b.classList.toggle('on', b.dataset.l===LANG));
+  document.querySelectorAll('.lg').forEach(b=>{
+    b.querySelector('span').textContent = t.regions[b.dataset.region] || b.dataset.region;
+  });
+  renderRows();
+  if(sel>=0){ const i=sel; open(i); }
+  tip.style.opacity = 0;
+}
+document.querySelectorAll('#langs .lang').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    LANG = b.dataset.l;
+    try { localStorage.setItem('fa_lang', LANG); } catch(e){}
+    applyLang();
+  });
+});
+
+document.getElementById('list').addEventListener('click', e=>{
+  const b = e.target.closest('.row');
+  if(b) open(+b.dataset.i);
+});
+
+document.querySelectorAll('.lg').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const r=b.dataset.region;
+    if(dim.has(r)) dim.delete(r); else dim.add(r);
+    b.classList.toggle('off', dim.has(r));
+    document.querySelectorAll('.row').forEach(x=>{
+      x.style.display = dim.has(x.dataset.region)?'none':'flex';
+    });
+    document.getElementById('cnt').textContent = DATA.filter(d=>!dim.has(d.region)).length;
+  });
+});
+
+function clock(){
+  const d=new Date(), p=n=>String(n).padStart(2,'0');
+  document.getElementById('clk').textContent=p(d.getHours())+':'+p(d.getMinutes());
+}
+setInterval(clock,15000); clock();
+
+layout();
+applyLang();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
